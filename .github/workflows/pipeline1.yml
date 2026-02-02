@@ -1,4 +1,4 @@
-name: Build and Deploy .NET Core App
+name: CI_Run
 
 on:
   push:
