@@ -1,0 +1,57 @@
+name: Build and Deploy .NET Core App
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      ACR_NAME: myacrname
+      ACR_LOGIN_SERVER: myacrname.azurecr.io
+      IMAGE_NAME: my-dotnet-app
+      AKS_RESOURCE_GROUP: my-aks-rg
+      AKS_CLUSTER_NAME: my-aks-cluster
+      HELM_RELEASE: my-app
+      HELM_CHART_PATH: ./helm-chart
+
+    steps:
+      # 1️⃣ Checkout code
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      # 2️⃣ Login to Azure
+      - name: Login to Azure
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # 3️⃣ Build Docker image
+      - name: Build Docker image
+        run: |
+          docker build -t $ACR_LOGIN_SERVER/$IMAGE_NAME:latest .
+
+      # 4️⃣ Login to ACR
+      - name: Login to Azure Container Registry
+        run: |
+          az acr login --name $ACR_NAME
+
+      # 5️⃣ Push Docker image to ACR
+      - name: Push image to ACR
+        run: |
+          docker push $ACR_LOGIN_SERVER/$IMAGE_NAME:latest
+
+      # 6️⃣ Get AKS credentials
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials --resource-group $AKS_RESOURCE_GROUP --name $AKS_CLUSTER_NAME
+
+      # 7️⃣ Deploy to AKS using Helm
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install $HELM_RELEASE $HELM_CHART_PATH \
+            --set image.repository=$ACR_LOGIN_SERVER/$IMAGE_NAME \
+            --set image.tag=latest
